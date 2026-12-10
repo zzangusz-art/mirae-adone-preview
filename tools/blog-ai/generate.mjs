@@ -101,6 +101,74 @@ const bigrams = s => { const t = s.replace(/\s+/g, ''); const set = new Set(); f
 const sim = (a, b) => { const A = bigrams(a), B = bigrams(b); let n = 0; for (const x of A) if (B.has(x)) n++; return n / Math.max(1, Math.min(A.size, B.size)); };
 
 const kwNorm = k => String(k || '').split(/[,，]/).map(x => x.replace(/[\s·]/g, '').toLowerCase()).filter(Boolean);
+
+// ── 작성 기준 v2(AEO&GEO/블로그_작성기준_v2.md, 2026-12-10). 공개일이 V2_FROM 이후인 글(날짜 없는 새 글 포함)에만 적용하고, 그 전 글은 v1 기준 그대로 검사한다
+const V2_FROM = '2026-12-11';
+const QUESTION_HEAD = /\?\s*$|나요|까|무엇|어떻게|왜|얼마|차이/;
+const isV2 = meta => !meta.date || String(meta.date) >= V2_FROM;
+function checkV2(body, keyword) {
+  const errs = [];
+  const flat = s => s.replace(/[\s·]/g, '').toLowerCase();
+  const nows = s => s.replace(/\s+/g, '');
+  const lines = body.replace(/\r/g, '').split('\n');
+  const kw = kwNorm(keyword)[0] || '';
+  // 분량
+  const len = nows(body).length;
+  if (len < 2000 || len > 5500) errs.push(`본문 길이 ${len}자(공백 제외): 2,000~5,500자 안에서, 목표는 2,500~4,000자`);
+  // 첫 문단(직답) → ## 한눈에 보기
+  const blocks = body.split(/\n[ \t]*\n/).map(b => b.trim()).filter(Boolean);
+  const first = blocks[0] || '';
+  if (/^(?:#|\||[-*]\s|\d+\.\s|>)/.test(first)) errs.push('첫 문단은 질문에 바로 답하는 글 문단으로 시작(소제목·목록·표로 시작하지 않음)');
+  else if (kw && !flat(first).includes(kw)) errs.push(`첫 문단에 1순위 검색어(${keyword})가 없음`);
+  if (!/^##\s+한눈에 보기\s*$/.test((blocks[1] || '').split('\n')[0])) errs.push('첫 문단 바로 다음에 "## 한눈에 보기" 소제목 필요');
+  // 소제목
+  const heads = [];
+  lines.forEach((l, i) => { const m = l.match(/^(#{2,3})\s+(.+?)\s*$/); if (m) heads.push({ lv: m[1].length, t: m[2], i }); });
+  const h2 = heads.filter(h => h.lv === 2);
+  if (h2.length < 6 || h2.length > 9) errs.push(`## 소제목 ${h2.length}개: 한눈에 보기·자주 묻는 질문 포함 6~9개`);
+  const glance = h2.find(h => h.t === '한눈에 보기');
+  if (glance) {
+    const end = (heads.find(h => h.i > glance.i) || { i: lines.length }).i;
+    const items = lines.slice(glance.i + 1, end).filter(l => /^\s*(?:[-*]|\d+\.)\s+\S/.test(l)).length;
+    if (items < 3 || items > 5) errs.push(`"한눈에 보기" 목록 ${items}줄: 3~5줄(숫자나 조건이 들어간 한 문장씩)`);
+  }
+  const content = h2.filter(h => h.t !== '한눈에 보기' && !/^자주 묻는 질문/.test(h.t));
+  const asked = content.filter(h => QUESTION_HEAD.test(h.t)).length;
+  if (content.length && asked * 2 < content.length) errs.push(`질문형 소제목 ${asked}/${content.length}개: 본문 소제목의 절반 이상을 사람이 묻는 문장 그대로(…인가요? …얼마인가요? …차이는?)`);
+  // 소제목 사이 구간 900자 이하(공백 제외)
+  const cuts = [{ t: '첫 문단', i: -1 }, ...heads, { i: lines.length }];
+  for (let k = 0; k < cuts.length - 1; k++) {
+    const n = nows(lines.slice(cuts[k].i + 1, cuts[k + 1].i).join('')).length;
+    if (n > 900) errs.push(`"${cuts[k].t}" 구간 ${n}자(공백 제외): 900자를 넘으면 소제목을 하나 더 나눔`);
+  }
+  // 표·FAQ·내부 링크
+  if (!/^\|.*\|[ \t]*\n\|[ \t]*:?-{2,}/m.test(body.replace(/\r/g, ''))) errs.push('마크다운 표 1개 이상 필요(가격·규격·비교·체크리스트)');
+  if ((body.match(/\n###\s+Q\./g) || []).length < 3) errs.push('FAQ 질문(### Q.) 3개 이상 필요');
+  const links = new Set([...body.matchAll(/\]\((\/[^)\s#]*)/g)].map(m => m[1]));
+  if (links.size < 2) errs.push(`사이트 내부 링크 ${links.size}개: 서로 다른 실제 페이지 2개 이상`);
+  // 1순위 검색어 본문 등장 2~10회
+  if (kw) { const n = flat(body).split(kw).length - 1; if (n < 2 || n > 10) errs.push(`1순위 검색어(${keyword}) 본문 등장 ${n}회: 2~10회`); }
+  // 반복: 같은 문장(공백 제외 15자 이상) 2번, 같은 6어절 묶음 3번 이상이면 실패
+  const prose = lines.filter(l => l.trim() && !/^#{1,6}\s/.test(l) && !/^\s*\|/.test(l))
+    .map(l => l.replace(/^\s*(?:[-*]|\d+\.|>)\s+/, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, ''));
+  const sent = new Map();
+  for (const s of prose.flatMap(l => l.split(/(?<=[.!?])\s+/))) { const k = nows(s).replace(/[.!?]+$/, ''); if (k.length >= 15) sent.set(k, (sent.get(k) || 0) + 1); }
+  const dupS = [...sent].filter(([, n]) => n >= 2);
+  if (dupS.length) errs.push(`같은 문장 반복 ${dupS.length}개: "${dupS[0][0].slice(0, 30)}…"`);
+  const kwWords = String(keyword || '').split(/[,，]/)[0].split(/\s+/).filter(Boolean);
+  const grams = new Map();
+  for (const l of prose) {
+    const w = l.split(/\s+/).map(x => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean);
+    for (let i = 0; i + 6 <= w.length; i++) {
+      const g = w.slice(i, i + 6);
+      if (kwWords.length && g.every(x => kwWords.some(k => x.startsWith(k)))) continue; // 대표 키워드만 있는 묶음은 제외
+      const key = g.join(' '); grams.set(key, (grams.get(key) || 0) + 1);
+    }
+  }
+  const dupG = [...grams].filter(([, n]) => n >= 3);
+  if (dupG.length) errs.push(`같은 6어절 묶음 3번 이상 반복 ${dupG.length}개: "${dupG[0][0]}"`);
+  return errs;
+}
 // keywords: 다른 글들의 1순위 검색어(정규화) → 글 / when: slug → 'YYYY-MM-DD HH:MM'(내부 링크가 이 글보다 늦게 공개되는 글을 가리키면 안 됨)
 function validate(md, { allowed, slugs, titles = [], keywords = new Map(), when = new Map() }) {
   const errs = [];
@@ -118,10 +186,13 @@ function validate(md, { allowed, slugs, titles = [], keywords = new Map(), when 
   if (meta.description && ([...meta.description].length < 40 || [...meta.description].length > 80)) errs.push('설명은 40~80자(네이버 권장 — meta description·카카오톡 미리보기에 그대로 쓰임)');
   for (const t of titles) if (meta.title && sim(meta.title, t) > .72) { errs.push(`기존 글과 제목이 비슷함: ${t}`); break; }
   const len = (body || '').replace(/\s+/g, '').length;
-  if (len < 1200 || len > 4800) errs.push(`본문 길이 ${len}자(공백 제외) — 1,200~4,800자`);
   if (!/\n##\s+자주 묻는 질문/.test('\n' + body)) errs.push('"## 자주 묻는 질문" 섹션 없음');
-  if ((body.match(/\n###\s+Q\./g) || []).length < 2) errs.push('FAQ 질문(### Q.) 2개 이상 필요');
-  if ((body.match(/^##\s/mg) || []).length < 4) errs.push('## 소제목 4개 이상 필요(FAQ 포함)');
+  if (isV2(meta)) errs.push(...checkV2(body, Array.isArray(meta.keyword) ? meta.keyword.join(',') : meta.keyword));
+  else { // v1(V2_FROM 이전 공개 글)
+    if (len < 1200 || len > 4800) errs.push(`본문 길이 ${len}자(공백 제외) — 1,200~4,800자`);
+    if ((body.match(/\n###\s+Q\./g) || []).length < 2) errs.push('FAQ 질문(### Q.) 2개 이상 필요');
+    if ((body.match(/^##\s/mg) || []).length < 4) errs.push('## 소제목 4개 이상 필요(FAQ 포함)');
+  }
   if (!/\]\(\/(?:services|pricing|industries|contact|insights|reviews|portfolio)\//.test(body)) errs.push('사이트 내부 링크(/services/… 등) 1개 이상 필요');
   for (const [re, why] of BANNED) { const m = md.match(re); if (m) errs.push(`금지 표현(${why}): "${m[0]}"`); }
   for (const c of NAMES) if (md.toLowerCase().includes(c.toLowerCase())) errs.push(`타사 이름 사용: ${c}`);
@@ -155,15 +226,29 @@ const SYSTEM = sheet => `당신은 통합 마케팅 회사 미래애드원의 �
 - 의료·법률 등 규제 업종을 다룰 때는 광고 규정과 심의를 확인하라고 안내하고, 효과·결과를 약속하는 표현 예시를 쓰지 않습니다.
 - 최상급·과장 표현(최고, 1위, 유일, 압도적, 완벽, 혁신, 최저가)과 상투 표현(알아보겠습니다, 살펴보겠습니다, 결론적으로, 요약하자면, 꿀팁, 이 글에서는), 이모지를 쓰지 않습니다.
 - 가격은 「2026년 10월 기준, 부가세 별도」처럼 기준을 붙입니다.
+- 숫자는 [사실 목록]에 있는 그대로 쓰고, 기준일이나 출처를 같은 문장에 붙입니다(예: 「2026년 12월 가격표 기준」).
+- 실제 후기·사례·현장 기록이 [사실 목록]에 있으면 1개 이상 고치지 않고 그대로 인용합니다. 목록에 없으면 만들지 않습니다.
+- 공공기관 자료는 아래 공식 문서 출처만, 기관명과 발표일을 함께 씁니다.
+
+# 글 구조 (작성 기준 v2, 검사기가 그대로 검사합니다)
+- 분량: 본문 공백 제외 2,500~4,000자. 2,000자보다 짧거나 5,500자보다 길면 발행되지 않습니다. 길게 늘리기보다 한 질문을 깊게 다룹니다.
+- 첫 문단: 2~3문장. 1순위 검색어를 넣고 질문에 바로 답합니다.
+- 첫 문단 바로 다음에 「## 한눈에 보기」를 두고, 글자 목록 3~5줄을 씁니다. 각 줄은 숫자나 조건이 들어간 한 문장입니다.
+- 「##」 소제목은 한눈에 보기와 자주 묻는 질문을 합쳐 6~9개입니다. 본문 소제목의 절반 이상은 사람이 AI에게 묻는 문장 그대로 씁니다(…인가요? …얼마인가요? …어떻게 하나요? …차이는?).
+- 소제목과 소제목 사이는 250~600자로 씁니다. 한 구간이 900자를 넘으면 소제목을 하나 더 나눕니다.
+- 마크다운 표를 1개 이상 넣습니다(가격·비교·체크리스트 등). 표를 이미지로 넣지 않습니다.
+- 「## 자주 묻는 질문」에 「### Q.」 질문을 3개 이상 쓰고, 답은 2~3문장으로 씁니다. 앞 본문 문장을 그대로 옮기지 않습니다.
+- 사이트 내부 링크는 서로 다른 실제 페이지로 2개 이상 겁니다.
+- 같은 문장(공백 제외 15자 이상)을 두 번 쓰거나, 같은 6어절 묶음을 세 번 이상 쓰면 발행되지 않습니다. 분량을 채우려고 앞 내용을 되풀이하지 말고, 대표가 직접 확인할 항목·순서·비교 기준으로 깊이를 더합니다.
 
 # 문체
 - 존댓말 「-습니다/-입니다」체. 한 문장은 짧게, 한 문단은 2~4문장.
 - 첫 문단에서 질문에 바로 답합니다(결론 먼저). 그다음 이유, 그다음 대표가 오늘 할 수 있는 일.
-- 「포함할 검색어」 중 가장 중요한 하나를 제목과 첫 문단에 자연스럽게 넣고, 나머지는 소제목·본문에 억지스럽지 않게 한 번씩만 씁니다. 같은 검색어를 반복해 채우지 않습니다.
+- 「포함할 검색어」 중 가장 중요한 하나를 제목과 첫 문단에 자연스럽게 넣고, 나머지는 소제목·본문에 억지스럽지 않게 한 번씩만 씁니다. 1순위 검색어는 본문 전체에서 2~10회만 씁니다. 같은 검색어를 반복해 채우지 않습니다.
 - 현장에서 실제로 오가는 말투와 구체적인 장면을 씁니다. 같은 문장 구조를 반복하지 않고, 「~하는 것이 중요합니다」로 문단을 끝내지 않습니다.
-- 비교가 필요하면 마크다운 표, 순서가 있으면 번호 목록을 씁니다. 굵은 글씨는 글 전체에서 3번 이하.
+- 순서가 있으면 번호 목록을 씁니다. 굵은 글씨는 글 전체에서 3번 이하.
 - 사이트 내부 링크는 [사실 목록]에 나온 경로(/services/…/, /industries/…/)와 /pricing/, /contact/, /reviews/, /portfolio/, /faq/, 기존 글 /insights/<slug>/ 만 씁니다. 외부 링크는 꼭 필요할 때만 공식 문서(네이버 서치어드바이저, Google 검색 센터, 공정거래위원회, 국가법령정보센터)로 씁니다.
-- 글 끝에 상담을 강요하지 않습니다. 관련 서비스 페이지를 한 번 자연스럽게 연결하면 충분합니다.
+- 글 끝에 상담을 강요하지 않습니다. 관련 서비스 페이지는 본문 흐름에 맞춰 자연스럽게 연결합니다.
 
 # 출력 형식 (이 형식 외의 말은 출력하지 않습니다)
 ---
@@ -176,20 +261,28 @@ keyword: (이 글이 1순위로 노리는 검색어 하나 — 아래 「이미 
 service: (가장 관련 있는 서비스 slug 하나 — [사실 목록]의 /services/<slug>/ 에서)
 cover: (카드 표지에 쓸 2줄 이내 짧은 문구, 32자 이내)
 ---
-(첫 문단: 질문에 대한 답)
+(첫 문단: 2~3문장으로 질문에 바로 답함. 1순위 검색어 포함)
 
-## (소제목 3~6개)
+## 한눈에 보기
+
+- (숫자나 조건이 들어간 한 문장, 3~5줄)
+
+## (본문 소제목 4~7개, 절반 이상은 「…인가요?」처럼 사람이 묻는 문장 그대로)
+(소제목마다 250~600자, 표 1개 이상, 내부 링크 2개 이상)
 ...
 
 ## 자주 묻는 질문
 
 ### Q. (질문)
-(답 1~3문장)
+(답 2~3문장)
 
 ### Q. (질문)
-(답 1~3문장)
+(답 2~3문장)
 
-본문은 공백 제외 1,500~3,000자로 씁니다.
+### Q. (질문)
+(답 2~3문장)
+
+본문은 공백 제외 2,500~4,000자로 씁니다.
 
 [사실 목록]
 ${sheet}`;
