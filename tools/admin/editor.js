@@ -504,6 +504,46 @@ async function siteData() {
   finally { URL.revokeObjectURL(url); }
   return SITE_DATA;
 }
+// 작성 기준 v2(AEO&GEO/블로그_작성기준_v2.md, 2026-12-10) — 공개일이 V2_FROM 이후인 글은 generate.mjs checkV2 와 같은 기준, 그 전 글은 v1 그대로
+const V2_FROM = '2026-12-11';
+const isV2Date = d => !d || String(d) >= V2_FROM;
+const QUESTION_HEAD = /\?\s*$|나요|까|무엇|어떻게|왜|얼마|차이/;
+function checkV2(body, keyword) {
+  const errs = [];
+  const flat = s => s.replace(/[\s·]/g, '').toLowerCase(), nows = s => s.replace(/\s+/g, '');
+  const lines = body.replace(/\r/g, '').split('\n');
+  const kw = normKw(keyword).split(',')[0] || '';
+  const len = nows(body).length;
+  if (len < 2000 || len > 5500) errs.push(`본문은 공백 빼고 2,000~5,500자입니다(목표 2,500~4,000자, 지금 ${len.toLocaleString('ko-KR')}자).`);
+  const blocks = body.split(/\n[ \t]*\n/).map(b => b.trim()).filter(Boolean), first = blocks[0] || '';
+  if (/^(?:#|\||[-*]\s|\d+\.\s|>)/.test(first)) errs.push('첫 문단은 소제목·목록·표가 아니라, 질문에 바로 답하는 2~3문장으로 시작합니다.');
+  else if (kw && !flat(first).includes(kw)) errs.push(`첫 문단에 1순위 검색어(${keyword})를 넣어 주세요.`);
+  if (!/^##\s+한눈에 보기\s*$/.test((blocks[1] || '').split('\n')[0])) errs.push('첫 문단 바로 다음에 「## 한눈에 보기」 소제목이 필요합니다.');
+  const heads = []; lines.forEach((l, i) => { const m = l.match(/^(#{2,3})\s+(.+?)\s*$/); if (m) heads.push({ lv: m[1].length, t: m[2], i }); });
+  const h2 = heads.filter(h => h.lv === 2);
+  if (h2.length < 6 || h2.length > 9) errs.push(`## 소제목은 한눈에 보기·자주 묻는 질문을 합쳐 6~9개입니다(지금 ${h2.length}개).`);
+  const glance = h2.find(h => h.t === '한눈에 보기');
+  if (glance) { const end = (heads.find(h => h.i > glance.i) || { i: lines.length }).i; const n = lines.slice(glance.i + 1, end).filter(l => /^\s*(?:[-*]|\d+\.)\s+\S/.test(l)).length; if (n < 3 || n > 5) errs.push(`「한눈에 보기」 목록은 3~5줄입니다(지금 ${n}줄). 숫자나 조건이 들어간 한 문장씩 씁니다.`); }
+  const content = h2.filter(h => h.t !== '한눈에 보기' && !/^자주 묻는 질문/.test(h.t)), asked = content.filter(h => QUESTION_HEAD.test(h.t)).length;
+  if (content.length && asked * 2 < content.length) errs.push(`본문 소제목의 절반 이상은 「…인가요?」「…얼마인가요?」처럼 묻는 문장으로 씁니다(지금 ${asked}/${content.length}개).`);
+  const cuts = [{ t: '첫 문단', i: -1 }, ...heads, { i: lines.length }];
+  for (let k = 0; k < cuts.length - 1; k++) { const n = nows(lines.slice(cuts[k].i + 1, cuts[k + 1].i).join('')).length; if (n > 900) errs.push(`「${cuts[k].t}」 구간이 ${n}자입니다. 900자를 넘으면 소제목을 하나 더 나눕니다.`); }
+  if (!/^\|.*\|[ \t]*\n\|[ \t]*:?-{2,}/m.test(body.replace(/\r/g, ''))) errs.push('마크다운 표가 1개 이상 필요합니다(가격·비교·체크리스트 등).');
+  if ((body.match(/\n###\s+Q\./g) || []).length < 3) errs.push('FAQ 질문(### Q. …)이 3개 이상 필요합니다.');
+  const links = new Set([...body.matchAll(/\]\((\/[^)\s#]*)/g)].map(m => m[1]));
+  if (links.size < 2) errs.push(`사이트 내부 링크는 서로 다른 페이지로 2개 이상입니다(지금 ${links.size}개).`);
+  if (kw) { const n = flat(body).split(kw).length - 1; if (n < 2 || n > 10) errs.push(`1순위 검색어(${keyword})는 본문에 2~10번 씁니다(지금 ${n}번).`); }
+  const prose = lines.filter(l => l.trim() && !/^#{1,6}\s/.test(l) && !/^\s*\|/.test(l)).map(l => l.replace(/^\s*(?:[-*]|\d+\.|>)\s+/, '').replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\*\*|`/g, ''));
+  const sent = new Map();
+  for (const s of prose.flatMap(l => l.split(/(?<=[.!?])\s+/))) { const k = nows(s).replace(/[.!?]+$/, ''); if (k.length >= 15) sent.set(k, (sent.get(k) || 0) + 1); }
+  const dupS = [...sent].filter(([, n]) => n >= 2);
+  if (dupS.length) errs.push(`같은 문장이 두 번 나옵니다: 「${dupS[0][0].slice(0, 30)}…」`);
+  const kwWords = String(keyword || '').split(/[,，]/)[0].split(/\s+/).filter(Boolean), grams = new Map();
+  for (const l of prose) { const w = l.split(/\s+/).map(x => x.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, '')).filter(Boolean); for (let i = 0; i + 6 <= w.length; i++) { const g = w.slice(i, i + 6); if (kwWords.length && g.every(x => kwWords.some(k => x.startsWith(k)))) continue; const key = g.join(' '); grams.set(key, (grams.get(key) || 0) + 1); } }
+  const dupG = [...grams].filter(([, n]) => n >= 3);
+  if (dupG.length) errs.push(`같은 6어절 표현이 세 번 이상 나옵니다: 「${dupG[0][0]}」`);
+  return errs;
+}
 const bigrams = s => { const t = s.replace(/\s+/g, ''); const set = new Set(); for (let i = 0; i < t.length - 1; i++) set.add(t.slice(i, i + 2)); return set; };
 const simTitle = (a, b) => { const A = bigrams(a), C = bigrams(b); let n = 0; for (const x of A) if (C.has(x)) n++; return n / Math.max(1, Math.min(A.size, C.size)); };
 function checkPost(v, SD, post, slug) {
@@ -522,10 +562,13 @@ function checkPost(v, SD, post, slug) {
   if (dup) errs.push(`1순위 검색어가 「${dup.fm.title}」 글과 겹칩니다.`);
   if (!/^\d{4}-\d\d-\d\d$/.test(v.date) || !/^\d\d:\d\d$/.test(v.time)) errs.push('공개 날짜·시각을 확인해 주세요.');
   const body = v.body, len = body.replace(/\s+/g, '').length;
-  if (len < 1200 || len > 4800) errs.push(`본문은 공백 빼고 1,200~4,800자입니다(지금 ${len.toLocaleString('ko-KR')}자).`);
   if (!/\n##\s+자주 묻는 질문/.test('\n' + body)) errs.push('「## 자주 묻는 질문」 소제목이 필요합니다.');
-  if ((body.match(/\n###\s+Q\./g) || []).length < 2) errs.push('FAQ 질문(### Q. …)이 2개 이상 필요합니다.');
-  if ((body.match(/^##\s/mg) || []).length < 4) errs.push('## 소제목이 4개 이상 필요합니다(자주 묻는 질문 포함).');
+  if (isV2Date(v.date)) errs.push(...checkV2(body, v.keyword)); // 12-11 이후 공개 글: 작성 기준 v2
+  else { // 12-10 이전 공개 글: v1 기준 그대로
+    if (len < 1200 || len > 4800) errs.push(`본문은 공백 빼고 1,200~4,800자입니다(지금 ${len.toLocaleString('ko-KR')}자).`);
+    if ((body.match(/\n###\s+Q\./g) || []).length < 2) errs.push('FAQ 질문(### Q. …)이 2개 이상 필요합니다.');
+    if ((body.match(/^##\s/mg) || []).length < 4) errs.push('## 소제목이 4개 이상 필요합니다(자주 묻는 질문 포함).');
+  }
   if (!/\]\(\/(?:services|pricing|industries|contact|insights|reviews|portfolio)\//.test(body)) errs.push('사이트 내부 링크가 1개 이상 필요합니다(예: [홈페이지 제작](/services/website/)).');
   const when = new Map(B.posts.filter(p => p !== post).map(p => [p.fm.slug || p.name.replace(/\.md$/, ''), `${p.fm.date} ${p.fm.time || '00:00'}`]));
   const mine = `${v.date} ${v.time}`;
@@ -568,7 +611,7 @@ async function postEdit(el, post) {
       </div>
       ${F('tags', '태그', 'required', '쉼표로 구분')}
       ${F('cover', '썸네일 문구', 'required maxlength="32"', '썸네일 이미지에 들어갈 32자 이내 문장')}<span class="ed-cnt" data-c="cover"></span>
-      <label class="ed-f"><span>본문 <small class="muted">마크다운 — ## 소제목 4개 이상(마지막은 「## 자주 묻는 질문」 + ### Q. 2개 이상), 공백 빼고 1,200~4,800자, 내부 링크 1개 이상([홈페이지 제작](/services/website/))</small></span><textarea class="ed-in mono" name="body" rows="22">${esc(post ? post.body : '첫 문단에 질문에 대한 답을 먼저 씁니다.\n\n## 첫 번째 소제목\n\n본문\n\n## 두 번째 소제목\n\n본문\n\n## 세 번째 소제목\n\n본문과 관련 서비스 링크 예: [홈페이지 제작·운영](/services/website/)\n\n## 자주 묻는 질문\n\n### Q. 첫 번째 질문\n답변\n\n### Q. 두 번째 질문\n답변\n')}</textarea></label><span class="ed-cnt" data-c="body"></span>
+      <label class="ed-f"><span>본문 <small class="muted" data-rule>${isV2Date(fm.date) ? '마크다운 · 작성 기준 v2 — 첫 문단 2~3문장 직답(1순위 검색어 포함) → 「## 한눈에 보기」 목록 3~5줄 → ## 소제목 6~9개(절반 이상 「…인가요?」 같은 질문, 소제목 사이 900자 이하) → 표 1개 이상 → 「## 자주 묻는 질문」 ### Q. 3개 이상 · 공백 빼고 2,500~4,000자 · 내부 링크 2곳 이상 · 같은 문장 반복 금지' : '마크다운 — ## 소제목 4개 이상(마지막은 「## 자주 묻는 질문」 + ### Q. 2개 이상), 공백 빼고 1,200~4,800자, 내부 링크 1개 이상([홈페이지 제작](/services/website/))'}</small></span><textarea class="ed-in mono" name="body" rows="22">${esc(post ? post.body : '질문에 대한 답을 첫 문단 2~3문장으로 먼저 씁니다. 1순위 검색어를 이 문단에 넣습니다.\n\n## 한눈에 보기\n\n- 숫자나 조건이 들어간 한 문장\n- 숫자나 조건이 들어간 한 문장\n- 숫자나 조건이 들어간 한 문장\n\n## 첫 번째 소제목은 무엇인가요?\n\n본문(250~600자)\n\n## 두 번째 소제목은 어떻게 하나요?\n\n본문과 관련 서비스 링크 예: [홈페이지 제작·운영](/services/website/)\n\n| 항목 | 내용 |\n|---|---|\n| 비교 기준 | 설명 |\n\n## 세 번째 소제목은 얼마인가요?\n\n본문과 가격 안내 링크 예: [가격 안내](/pricing/)\n\n## 네 번째 소제목\n\n본문\n\n## 자주 묻는 질문\n\n### Q. 첫 번째 질문\n답변 2~3문장\n\n### Q. 두 번째 질문\n답변 2~3문장\n\n### Q. 세 번째 질문\n답변 2~3문장\n')}</textarea></label><span class="ed-cnt" data-c="body"></span>
       <datalist id="dlCat">${(SD.cats.length ? SD.cats : uniq('category')).map(v => `<option value="${esc(v)}">`).join('')}</datalist>
       <datalist id="dlSvc">${(SD.services.length ? SD.services : uniq('service')).map(v => `<option value="${esc(v)}">`).join('')}</datalist>
       <div class="err" id="pErr"></div>
@@ -578,7 +621,9 @@ async function postEdit(el, post) {
   const form = $('#pForm', el);
   const counts = () => {
     for (const [k, lo, hi] of [['title', 12, 40], ['description', 40, 80], ['cover', 1, 32]]) { const n = [...form[k].value].length, c = form.querySelector(`[data-c="${k}"]`); c.textContent = `${n}/${hi}자`; c.classList.toggle('over', n > hi || (n > 0 && n < lo)); }
-    const n = form.body.value.replace(/\s+/g, '').length, c = form.querySelector('[data-c="body"]'); c.textContent = `본문 ${n.toLocaleString('ko-KR')}자(공백 제외, 1,200~4,800)`; c.classList.toggle('over', n < 1200 || n > 4800);
+    const n = form.body.value.replace(/\s+/g, '').length, c = form.querySelector('[data-c="body"]'), v2 = isV2Date(form.date.value);
+    c.textContent = v2 ? `본문 ${n.toLocaleString('ko-KR')}자(공백 제외, 목표 2,500~4,000 · 허용 2,000~5,500)` : `본문 ${n.toLocaleString('ko-KR')}자(공백 제외, 1,200~4,800)`;
+    c.classList.toggle('over', v2 ? (n < 2000 || n > 5500) : (n < 1200 || n > 4800));
   };
   form.oninput = counts; counts();
   $('#pBack', el).onclick = () => tabBlog(el);
