@@ -33,7 +33,8 @@ export function home(posts) {
     ['portfolio/blog-skin-10.webp', 'portfolio/web-08.webp', 'portfolio/blog-skin-02.webp', 'portfolio/web-17.webp'],
     ['portfolio/web-15.webp', 'portfolio/blog-skin-12.webp', 'portfolio/web-04.webp', 'portfolio/blog-skin-06.webp'],
   ];
-  const wall = wallCols.map((c, i) => `<div class="wall__col" style="--i:${i}">${[...c, ...c].map(s => `<img src="assets/img/${s}" alt="" loading="${i < 2 ? 'eager' : 'lazy'}" decoding="async">`).join('')}</div>`).join('');
+  // 첫 화면 배경 작업물 벽(12-21): 모두 lazy·낮은 우선순위 — 화면을 그리는 CSS·글자가 먼저 받도록(느린 4G에서 홈 첫 화면 12.8초)
+  const wall = wallCols.map((c, i) => `<div class="wall__col" style="--i:${i}">${[...c, ...c].map(s => `<img src="assets/img/${s}" alt="" loading="lazy" fetchpriority="low" decoding="async">`).join('')}</div>`).join('');
   const body = `
 <section class="hfilm" data-hfilm aria-label="미래애드원 소개 영상">
   <div class="hfilm__stage">

@@ -326,7 +326,9 @@
     const mob = matchMedia('(max-width:640px)').matches;
     // 모바일 녹화가 없는 녹화(data-nom)는 모바일에서도 PC 화면 비율 그대로
     const setMob = has => w.classList.toggle('is-m', mob && has);
-    if (mob) { v.poster = v.dataset.posterM; setMob(!w.hasAttribute('data-nom')); }
+    if (mob) setMob(!w.hasAttribute('data-nom'));
+    // 미리보기 그림은 화면 가까이 왔을 때 받는다(12-21, 첫 화면 속도 — 홈 아래쪽 102KB)
+    new IntersectionObserver(([e], o) => { if (e.isIntersecting) { if (!v.getAttribute('poster')) v.poster = mob ? v.dataset.posterM : v.dataset.poster; o.disconnect(); } }, { rootMargin: '800px 0px' }).observe(v);
     let wanted = !reduce, inView = false;
     const sync = () => {
       if (inView && wanted) { if (!v.getAttribute('src')) v.src = mob ? v.dataset.m : v.dataset.d; v.play().catch(() => {}); }

@@ -24,7 +24,7 @@ export const aiRecording = R => {
     <div class="airec__screen" data-reveal>
       <div class="airec__bar"><span></span><span></span><span></span><p data-airec-host>${esc(r.host)}</p><em>실제 녹화</em><button class="airec__toggle" type="button" data-airec-toggle aria-label="일시정지">${icon('pause')}</button></div>
       <div class="airec__view">
-        <video muted playsinline loop preload="none" poster="${s.p}" data-d="${s.d}" data-m="${s.m}" data-poster-m="${s.pm}" data-airec-video aria-label="${esc(r.engine)}에 「${esc(r.q)}」 질문을 한 실제 화면 녹화"></video>
+        <video muted playsinline loop preload="none" data-poster="${s.p}" data-d="${s.d}" data-m="${s.m}" data-poster-m="${s.pm}" data-airec-video aria-label="${esc(r.engine)}에 「${esc(r.q)}」 질문을 한 실제 화면 녹화"></video>
       </div>
     </div>
   </div>

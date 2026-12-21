@@ -82,7 +82,7 @@ ${kw.length ? `<meta name="keywords" content="${esc(kw.join(', '))}">\n` : ''}${
 <link rel="alternate" type="application/rss+xml" title="미래애드원 인사이트" href="${R}insights/feed.xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@300;400;500;600;700;800;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;600;700;800&display=swap">
 <link rel="stylesheet" href="${R}assets/css/style.css?v={V}">
 ${jsonld.map(ld).join('\n')}
 ${extraHead}
