@@ -711,6 +711,8 @@
     let started = false; // 첫 입력(포커스 또는 체크 — 서비스 칩은 클릭해도 포커스가 안 감)
     const start = () => { if (!started) { started = true; track('form_start', { form: form.id }); } };
     form.addEventListener('focusin', start); form.addEventListener('change', start);
+    // 서비스·사업 정보는 선택 항목 — 바로 연락처 단계로(12-21, 신청서 작성 시작 36 → 접수 7 대응)
+    $$('[data-qf-skip]', form).forEach(b => b.addEventListener('click', () => { start(); track('form_skip', { form: form.id, from: i + 1 }); show(steps.length - 1); }));
     prev.addEventListener('click', () => show(Math.max(0, i - 1)));
     form.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && i < steps.length - 1) { e.preventDefault(); next.click(); } });
     // ?service= 로 들어온 경우(상담 페이지)

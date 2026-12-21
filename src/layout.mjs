@@ -141,14 +141,15 @@ export const quoteForm = (id, R) => `<form class="qf" id="${id}" novalidate data
   <fieldset class="qf__step is-on" data-step="1">
     <legend>어떤 서비스가 궁금하신가요? <small>여러 개 선택 가능</small></legend>
     <div class="chips">${SERVICE_CHIPS()}</div>
-    <p class="qf__hint">잘 모르시겠다면 선택하지 않고 다음으로 넘어가셔도 됩니다.</p>
+    <p class="qf__hint">잘 모르시겠다면 선택하지 않고 다음으로 넘어가셔도 됩니다. <button type="button" class="link" data-qf-skip>연락처만 남기고 상담받기 →</button></p>
   </fieldset>
   <fieldset class="qf__step" data-step="2">
     <legend>사업 정보를 알려 주세요</legend>
-    <div class="fld"><label for="${id}-biz">업종</label><select id="${id}-biz" name="industry"><option value="">선택</option>${INDUSTRIES.map(i => `<option>${i.name}</option>`).join('')}<option>기업·B2B</option><option>기타</option></select></div>
-    <div class="fld"><label for="${id}-region">지역</label><input id="${id}-region" name="region" placeholder="예: 서울 송파구" autocomplete="address-level2"></div>
+    <div class="fld"><label for="${id}-biz">업종 <small>선택</small></label><select id="${id}-biz" name="industry"><option value="">선택</option>${INDUSTRIES.map(i => `<option>${i.name}</option>`).join('')}<option>기업·B2B</option><option>기타</option></select></div>
+    <div class="fld"><label for="${id}-region">지역 <small>선택</small></label><input id="${id}-region" name="region" placeholder="예: 서울 송파구" autocomplete="address-level2"></div>
     <div class="fld"><label for="${id}-budget">월 광고 예산 <small>선택</small></label><select id="${id}-budget" name="budget"><option value="">선택 안 함</option><option>50만원 미만</option><option>50~100만원</option><option>100~300만원</option><option>300~500만원</option><option>500만원 이상</option></select></div>
     <div class="fld"><label for="${id}-url">현재 사이트·블로그 주소 <small>선택</small></label><input id="${id}-url" name="url" type="url" inputmode="url" placeholder="https://"></div>
+    <p class="qf__hint">사업 정보는 모두 선택 항목입니다. <button type="button" class="link" data-qf-skip>건너뛰고 연락처 남기기 →</button></p>
   </fieldset>
   <fieldset class="qf__step" data-step="3">
     <legend>연락받으실 정보를 남겨 주세요</legend>

@@ -496,7 +496,7 @@ export function insightPost(x, posts) {
     ${x.toc.length > 2 ? `<nav class="post__toc" aria-label="목차"><p>목차</p><ol>${x.toc.map(t => `<li><a href="#${t.id}">${esc(t.t)}</a></li>`).join('')}</ol></nav>` : '<div></div>'}
     <div class="post__body prose">${x.thumb ? `<figure class="post__thumb">${img(R, x.thumb, `${x.category} — ${x.coverText}`, { eager: true })}</figure>` : ''}${x.html}
       ${x.faq.length ? `<h2 id="post-faq">자주 묻는 질문</h2>${faqList(x.faq.map(f => ({ q: f.q, a: f.a })), { idp: 'pq' })}` : ''}
-      ${s ? `<aside class="post__cta glass glass--light"><p class="eyebrow">관련 서비스</p><h3>${esc(s.name)}</h3><p>${esc(s.copy)}</p><div class="btns"><a class="btn btn--primary btn--sm" href="${R}services/${s.slug}/">서비스 보기</a><button class="btn btn--accent btn--sm" type="button" data-quote data-service="${s.slug}">상담 신청</button></div></aside>` : ''}
+      ${s ? `<aside class="post__cta glass glass--light"><p class="eyebrow">관련 서비스</p><h3>${esc(s.name)}</h3><p>${esc(s.copy)}</p><div class="btns"><a class="btn btn--primary btn--sm" href="${R}services/${s.slug}/">${esc(s.name)} 자세히 보기</a><button class="btn btn--accent btn--sm" type="button" data-quote data-service="${s.slug}">상담 신청</button></div></aside>` : ''}
       <div class="post__share"><button class="btn btn--line btn--sm" type="button" data-copy-url>${icon('copy')} 링크 복사</button>${x.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>
       <nav class="post__nav" aria-label="이전·다음 글">${prev ? `<a href="${R}insights/${prev.slug}/"><small>이전 글</small>${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="${R}insights/${next.slug}/" class="is-next"><small>다음 글</small>${esc(next.title)}</a>` : '<span></span>'}</nav>
     </div>

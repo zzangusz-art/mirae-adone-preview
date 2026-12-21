@@ -1,6 +1,6 @@
 ---
-title: GEO란 무엇인가요? SEO와 같은 점, 다른 점
-description: GEO는 챗GPT·제미나이·그록 같은 AI가 사이트 정보를 정확히 읽고 인용하게 돕는 작업입니다. SEO와 같은 점·다른 점을 정리했습니다.
+title: GEO란? 생성형 AI 검색 최적화, SEO와 다른 점
+description: GEO(생성형 검색 최적화)는 AI가 우리 사이트를 정확히 읽고 인용하게 하는 작업입니다. SEO와 다른 점과 시작 순서를 정리했습니다.
 slug: what-is-geo-vs-seo
 date: 2026-10-18
 time: 13:00
