@@ -1082,6 +1082,11 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .prose .acc{margin-bottom:28px}
 .prose .acc__b{font-size:16.5px}
 .post__cta{border-radius:var(--r-l);padding:26px;margin:40px 0 24px}
+.post__midcta{margin:28px 0;padding:18px 20px;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:var(--r);background:var(--g50)}
+.post__midcta p{margin:0;font-size:15px;color:var(--ink-2)}
+.post__midcta p strong{color:var(--ink);margin-right:4px}
+.post__midcta .btns{margin-top:12px;display:flex;flex-wrap:wrap;gap:8px}
+.post__midcta a.btn{text-decoration:none}
 .post__cta h3{font-size:20px;margin:2px 0 6px}
 .post__cta p:not(.eyebrow){color:var(--ink-2);font-size:15px;margin:0}
 .post__cta .btns{margin-top:16px}

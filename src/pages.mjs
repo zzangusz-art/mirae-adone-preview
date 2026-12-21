@@ -484,6 +484,18 @@ ${ctaBand(R, { title: '글로 다 못 한 이야기는 상담에서 드립니다
   };
 }
 
+// 글 중간 상담 안내(2026-12-21) — 12/14~20 방문의 시작 페이지는 인사이트 글이 가장 많은데(153회 중 49회) 상담 안내는 글 맨 끝에만 있었다.
+// 읽는 사람 절반 이상이 끝까지 내려가지 않으므로(참여율 42%) 첫 내용 묶음 뒤에 짧게 한 번 더 둔다. 클릭은 cta_click(cta=post_mid)으로 잰다.
+function postMidCta(R, x, s) {
+  const at = [...x.html.matchAll(/<h2[\s>]/g)].map(m => m.index);
+  if (at.length < 2) return x.html;
+  const pos = at[at.length >= 4 ? 2 : 1];
+  const box = s
+    ? `<aside class="post__midcta" aria-label="상담 안내"><p><strong>우리 회사에 맞춰 보고 싶다면</strong> 업종과 현재 상황을 알려 주시면 ${esc(s.name)}에서 무엇부터 하면 좋을지 정리해 드립니다.</p><div class="btns"><button class="btn btn--accent btn--sm" type="button" data-quote data-service="${s.slug}" data-cta="post_mid">무료 상담 신청</button><a class="btn btn--line btn--sm" href="${R}services/${s.slug}/" data-cta="post_mid_svc">${esc(s.name)} 자세히 보기</a></div></aside>`
+    : `<aside class="post__midcta" aria-label="상담 안내"><p><strong>우리 업종에는 어떻게 적용할까요?</strong> 업종과 현재 상황을 알려 주시면 무엇부터 하면 좋을지 정리해 드립니다.</p><div class="btns"><button class="btn btn--accent btn--sm" type="button" data-quote data-cta="post_mid">무료 상담 신청</button></div></aside>`;
+  return x.html.slice(0, pos) + box + '\n' + x.html.slice(pos);
+}
+
 export function insightPost(x, posts) {
   const p = `insights/${x.slug}/`, R = depthR(p);
   const i = posts.indexOf(x), prev = posts[i + 1], next = posts[i - 1];
@@ -494,7 +506,7 @@ export function insightPost(x, posts) {
   <header class="post__hero"><div class="phero__bg" aria-hidden="true"><span class="orb orb--a"></span><span class="grid-lines"></span></div><div class="wrap wrap--post">${crumbNav(R, [['홈', ''], ['인사이트', 'insights/'], [x.category, 'insights/']])}<p class="eyebrow">${esc(x.category)}</p><h1>${esc(x.title)}</h1><p class="post__desc">${esc(x.description)}</p><p class="post__meta"><span>${esc(x.author || BLOG_AUTHOR)}</span><time datetime="${x.date}">${x.date.replace(/-/g, '.')}</time><span>${x.minutes}분 읽기</span></p></div></header>
   <div class="wrap post__grid">
     ${x.toc.length > 2 ? `<nav class="post__toc" aria-label="목차"><p>목차</p><ol>${x.toc.map(t => `<li><a href="#${t.id}">${esc(t.t)}</a></li>`).join('')}</ol></nav>` : '<div></div>'}
-    <div class="post__body prose">${x.thumb ? `<figure class="post__thumb">${img(R, x.thumb, `${x.category} — ${x.coverText}`, { eager: true })}</figure>` : ''}${x.html}
+    <div class="post__body prose">${x.thumb ? `<figure class="post__thumb">${img(R, x.thumb, `${x.category} — ${x.coverText}`, { eager: true })}</figure>` : ''}${postMidCta(R, x, s)}
       ${x.faq.length ? `<h2 id="post-faq">자주 묻는 질문</h2>${faqList(x.faq.map(f => ({ q: f.q, a: f.a })), { idp: 'pq' })}` : ''}
       ${s ? `<aside class="post__cta glass glass--light"><p class="eyebrow">관련 서비스</p><h3>${esc(s.name)}</h3><p>${esc(s.copy)}</p><div class="btns"><a class="btn btn--primary btn--sm" href="${R}services/${s.slug}/">${esc(s.name)} 자세히 보기</a><button class="btn btn--accent btn--sm" type="button" data-quote data-service="${s.slug}">상담 신청</button></div></aside>` : ''}
       <div class="post__share"><button class="btn btn--line btn--sm" type="button" data-copy-url>${icon('copy')} 링크 복사</button>${x.tags.map(t => `<span class="tag">#${esc(t)}</span>`).join('')}</div>

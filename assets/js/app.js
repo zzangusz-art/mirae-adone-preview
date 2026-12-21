@@ -145,6 +145,7 @@
   }
   document.addEventListener('click', e => {
     const o = e.target.closest('[data-drawer-open]'); if (o) { e.preventDefault(); openDrawer(o.dataset.drawerOpen); return; }
+    const ct = e.target.closest('[data-cta]'); if (ct) { try { window.maTrack?.('cta_click', { cta: ct.dataset.cta, page: location.pathname }); } catch { } } // 글 중간 상담 안내(12-21)
     const q = e.target.closest('[data-quote]');
     if (q) {
       e.preventDefault();
